@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Секретное сообщение</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;color:#eee;font-family:ui-monospace,SFMono-Regular,Consolas,'Courier New',monospace}body{overflow:hidden;display:grid;place-items:center}#intro{width:min(90vw,540px);padding:16px;transition:opacity .45s}p{margin:0 0 12px;font-size:clamp(11px,2.7vw,15px);line-height:1.55}.system{color:#d82e54}.ready{color:#66e58b;font-weight:700}.message{margin-top:32px;font-style:italic}.hint{margin-top:15px;color:#777;font-size:11px}button{background:#a70937;color:#fff;border:1px solid #d83a66;padding:13px 20px;font:700 11px/1.4 monospace;letter-spacing:1.2px;cursor:pointer}button:focus-visible{outline:2px solid #fff;outline-offset:4px}[hidden]{display:none!important}#scene{position:absolute;inset:0;display:grid;place-items:center}#scene[hidden]{display:grid!important;visibility:hidden;pointer-events:none}svg{display:block;width:min(98vw,65vh,560px);height:auto;overflow:visible}#plant text{font-family:Arial,'Noto Sans',sans-serif;font-weight:500;opacity:0;fill:var(--ink);user-select:none;pointer-events:none}#plant text.visible{animation:appear .56s ease-out both}@keyframes appear{0%{opacity:0;fill:#fff}25%{opacity:.72;fill:#fff}60%{opacity:1}100%{opacity:1;fill:var(--ink)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important}}
+</style></head><body>
+<main id="intro"><p class="system" id="sys"></p><p id="status" hidden>[status] <span class="ready">READY</span></p><section id="prompt" hidden><p class="message">&gt; Секретное сообщение для тебя, открой его</p><button id="open" type="button">♙ СЕКРЕТНОЕ СООБЩЕНИЕ</button><p class="hint">(или просто нажми в любом месте)</p></section></main>
+<div id="scene" hidden><svg viewBox="0 0 500 740" role="img" aria-label="Роза из признаний в любви, колышущаяся на ветру"><g id="plant"></g></svg></div>
+<script>
+(()=>{'use strict';
+const phrases=['Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo','Kocham cię','Eu te amo','Seni seviyorum','愛してる','사랑해','我爱你','Anh yêu em','Ik hou van jou','Jeg elsker dig','Jag älskar dig','Aku cinta kamu','Σ’ αγαπώ','Я тебе кохаю','Miluji tě','Rakastan sinua','Aš tave myliu','Volim te','Szeretlek','Te iubesc','Ես սիրում եմ քեզ','أحبك','मैं तुमसे प्यार करता हूँ','Я цябе кахаю','Ljubim te','אני אוהב אותך','Mahal kita','T’estimo','Nakupenda','Ég elska þig','Mi amas vin','Мен сені сүйемін','Ndiyakuthanda','Ke a go rata','Is breá liom thú','Kuv hlub koj','Ľúbim ťa','Ndagukunda','Aloha wau iā ʻoe','Mo nífẹ̀ẹ́ rẹ','ฉันรักคุณ','Te sakam','Ana bahebik','Ngiyakuthanda','Me dɔ wo','Të dua','Es tevi mīlu','Ma armastan sind','Mən səni sevirəm','მიყვარხარ','Ман туро дӯст медорам','Men seni sevaman','Мен сени сүйөм','Би чамд хайртай','دوستت دارم','Ez ji te hez dikim','আমি তোমাকে ভালোবাসি','මම ඔයාට ආදරෙයි','म तिमीलाई माया गर्छु','நான் உன்னை காதலிக்கிறேன்','ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ','ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു','నేను నిన్ను ప్రేమిస్తున్నాను','我愛你','ខ្ញុំស្រឡាញ់អ្នក','ຂ້ອຍຮັກເຈົ້າ','ချစ်တယ်','Aku sayang kamu','Ua ou alofa ia te oe','Aroha ana au ki a koe','Rwy’n dy garu di','Tha gaol agam ort','Ech hunn dech gär','Ich ha di gärn','Ek is lief vir jou','Jeg elsker deg','Mi ta stima bo','Hau hadomi ó','Tiako ianao','Ti voglio bene','Saranghae','愛你','Te iubesc mult','Mwen renmen ou','Ndimakukonda','Nkwagala','Waan ku jeclahay','እወድሻለሁ'];
+const $=s=>document.querySelector(s),plant=$('#plant'),scene=$('#scene'),intro=$('#intro'),prompt=$('#prompt'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ns='http://www.w3.org/2000/svg', make=(name,attrs={})=>{const el=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el};
+const FONT=6.4,GAP=2.8,ctx=document.createElement('canvas').getContext('2d');ctx.font='500 '+FONT+'px Arial, "Noto Sans", sans-serif';const words=phrases.map(value=>({value,w:ctx.measureText(value).width}));let cursor=0;const outline=[],fill=[],motion=[],shapes=[];
+function nextWord(max,previous){for(let i=0;i<words.length;i++){const k=(cursor+i)%words.length,w=words[k];if(w.w<=max&&w.value!==previous){cursor=(k+1)%words.length;return w}}return null}
+function wordNode(parent,value,x,y,ink,size=FONT,angle=0){const t=make('text',{x,y,'font-size':size,'text-anchor':'middle','dominant-baseline':'central'});if(angle)t.setAttribute('transform','rotate('+angle+' '+x+' '+y+')');t.style.setProperty('--ink',ink);t.textContent=value;parent.appendChild(t);return t}
+function group(parent,pivot,amp,phase,stretch=.008){const g=make('g');parent.appendChild(g);if(amp)motion.push({g,pivot,amp,phase,stretch});return g}
+function color(h,s,l){return 'hsl('+h+' '+s+'% '+Math.max(20,Math.min(83,l))+'%)'}
+// Pack complete phrases into the shape, rather than clipping glyphs or repeating shadows.
+function shape(parent,d,hue,sat,light,pivot,amp,phase,options={}){
+ const g=group(parent,pivot,amp,phase,options.stretch??.008),path=make('path',{d,fill:'#000','stroke':'#000','stroke-width':options.seam??2.3});g.appendChild(path);
+ const total=path.getTotalLength(),pts=[];for(let i=0;i<=Math.ceil(total/1.15);i++){const p=path.getPointAtLength(Math.min(total,i*1.15));pts.push([p.x,p.y])}pts.push(pts[0]);
+ const ys=pts.map(p=>p[1]),min=Math.min(...ys),max=Math.max(...ys),step=options.step??8.1;let row=0;
+ function spans(y){const xs=[];for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];if((y0<=y&&y<y1)||(y1<=y&&y<y0))xs.push(x0+(x1-x0)*(y-y0)/(y1-y0))}xs.sort((a,b)=>a-b);return Array.from({length:Math.floor(xs.length/2)},(_,i)=>[xs[2*i],xs[2*i+1]])}
+ shapes.push({parent,g,hue,sat,light,min,max,step,spans,options});
+
+ return g;
+}
+// Stem: readable lettering follows a curved stalk. Two slender parallel streams.
+const stem=group(plant,[250,698],1.2,.3,.001);const stalk=make('path',{d:'M253 327 C226 424 269 529 250 699',fill:'none'});stem.appendChild(stalk);const L=stalk.getTotalLength();for(const lane of [-4.7,4.7]){let s=3;while(s<L-8){const w=words[cursor++%words.length];if(s+w.w+3>L)break;const at=s+w.w/2,p=stalk.getPointAtLength(at),p2=stalk.getPointAtLength(Math.min(L,at+1)),dx=p2.x-p.x,dy=p2.y-p.y,angle=Math.atan2(dy,dx)*180/Math.PI;const t=wordNode(stem,w.value,p.x-dy*lane/Math.hypot(dx,dy),p.y+dx*lane/Math.hypot(dx,dy),color(137,58,lane<0?48:63),FONT,angle);outline.push({t,x:p.x,y:p.y,order:0});s+=w.w+3.2}}
+// Leaves are layered around the stem, with thin text veins.
+const left=shape(stem,'M246 530 C199 533 144 516 110 476 C86 448 75 412 70 385 C111 411 155 407 195 441 C224 465 235 499 246 530 Z',137,62,47,[246,530],3.7,1.2,{order:0});
+const right=shape(stem,'M253 474 C270 429 318 393 359 390 C388 388 412 378 432 360 C429 410 399 459 361 476 C322 493 281 485 253 474 Z',139,62,51,[253,474],4.0,2.9,{order:0});
+const low=shape(stem,'M254 610 C278 567 320 552 375 555 C352 592 310 620 254 610 Z',139,58,43,[254,610],3.1,4.5,{order:0});
+// Sepals below the flower, then overlapping petals from rear to foreground.
+const bloom=group(stem,[251,340],2.0,2.0,.003);
+shape(bloom,'M251 371 C219 348 191 331 166 294 C204 314 231 307 251 347 C272 313 311 310 337 291 C316 333 279 359 251 371 Z',133,62,44,[251,371],1.1,0,{order:1});
+const petal=(d,h,s,l,p,a,phase)=>shape(bloom,d,h,s,l,p,a*.42,phase,{order:1,step:7.8,seam:1.2});
+petal('M253 325 C172 330 96 289 67 229 C43 178 56 119 100 96 C135 78 173 108 202 142 C201 103 220 65 259 59 C304 52 344 86 354 133 C393 108 435 135 444 185 C454 253 355 328 253 325 Z',344,82,39,[251,322],1.7,.1);
+petal('M244 283 C149 253 119 179 143 119 C158 82 198 65 242 77 C276 46 332 66 356 103 C388 154 338 241 244 283 Z',350,90,49,[251,278],1.9,1.7);
+petal('M253 332 C157 340 66 278 55 209 C46 158 71 135 105 151 C137 166 147 207 190 227 C221 241 244 274 253 332 Z',347,91,53,[250,331],3.3,.5);
+petal('M253 333 C344 332 429 285 451 218 C465 175 439 140 408 152 C370 167 364 212 316 230 C277 245 260 290 253 333 Z',349,91,45,[253,333],3.2,3.8);
+petal('M248 281 C186 281 128 224 134 165 C139 121 184 97 231 119 C266 137 284 184 275 219 C255 192 219 172 186 182 C192 219 230 246 248 281 Z',343,91,64,[251,278],2.1,2.2);
+petal('M247 277 C294 269 355 225 371 174 C386 129 351 103 312 111 C271 119 252 144 247 185 C279 154 321 149 334 171 C331 213 286 237 247 277 Z',354,86,59,[251,277],2.5,4.5);
+petal('M204 202 C174 181 185 144 218 129 C251 114 299 124 318 154 C339 186 308 220 272 227 C244 235 216 220 204 202 Z',347,92,42,[251,226],1.8,1.4);
+petal('M222 193 C202 178 208 150 232 144 C253 136 287 143 294 160 C303 181 281 195 258 193 C243 192 232 188 222 193 Z',348,93,67,[253,194],1.8,3.3);
+petal('M235 178 C227 166 240 154 256 156 C274 156 284 167 275 180 C262 173 249 174 235 178 Z',355,92,76,[256,180],1.1,2.7);
+petal('M247 299 C197 282 170 248 174 214 C178 187 198 173 223 181 C246 189 252 212 283 211 C306 210 323 193 335 184 C347 217 320 265 285 287 C270 296 259 300 247 299 Z',350,92,53,[251,298],2.2,.9);
+petal('M250 338 C184 341 117 303 103 247 C93 214 110 199 135 209 C170 221 190 253 234 260 C275 266 307 250 330 233 C319 280 286 323 250 338 Z',345,90,57,[250,337],2.7,2.0);
+petal('M250 342 C298 349 375 314 402 267 C421 235 416 216 393 220 C360 227 332 254 287 268 C263 276 244 289 225 307 C229 323 238 336 250 342 Z',351,90,49,[250,341],2.7,4.1);
+petal('M250 357 C189 350 145 323 131 286 C171 304 208 305 248 292 C289 278 321 272 359 286 C344 324 302 353 250 357 Z',347,94,59,[250,356],2.0,3.0);
+// Only place complete phrases where the petal is actually visible. Reserve space
+// for the moving edges of the petals in front instead of masking half a word.
+function subtract(ranges,a,b){const out=[];for(const [l,r] of ranges){if(b<=l||a>=r)out.push([l,r]);else{if(a>l)out.push([l,a]);if(b<r)out.push([b,r])}}return out}
+for(let idx=0;idx<shapes.length;idx++){
+ const {parent,g,hue,sat,light,min,max,step,spans,options}=shapes[idx];let row=0;
+ const occluders=shapes.slice(idx+1).filter(s=>s.parent===parent);
+ function visible(y){let ranges=spans(y);for(const shape of occluders){for(const yy of [y])for(const [l,r] of shape.spans(yy)){ranges=subtract(ranges,l-1.6,r+1.6);if(!ranges.length)return ranges}}return ranges}
+ for(let y=min+5;y<max-3;y+=step,row++)for(const [left0,right0] of visible(y)){
+  // Respect the full height of the text near the sloping edges.
+  const mid=(left0+right0)/2;let left=left0+.9,right=right0-.9;for(const yy of [y-2.8,y+2.8]){const span=visible(yy).find(a=>a[0]<=mid&&a[1]>=mid);if(!span){right=left;break}left=Math.max(left,span[0]+.7);right=Math.min(right,span[1]-.7)}
+  const width=right-left;if(width<7)continue;const list=[];let used=0;while(true){const gap=list.length?GAP:0;const w=nextWord(width-used-gap,list.at(-1)?.value);if(!w)break;list.push(w);used+=w.w+gap}if(!list.length)continue;
+  const sum=list.reduce((s,w)=>s+w.w,0),gap=list.length>1?Math.min(GAP+2,(width-sum)/(list.length-1)):0;let x=left+(width-sum-gap*(list.length-1))/2;
+  list.forEach((w,i)=>{const xx=x+w.w/2;x+=w.w+gap;const rim=i===0||i===list.length-1||row===0;const v=(y-min)/Math.max(1,max-min);const shine=light+10*Math.cos(v*Math.PI)+(rim?5:0)+2*Math.sin(xx*.061+row*.43);const t=wordNode(g,w.value,xx,y,color(hue,sat,shine));(rim?outline:fill).push({t,x:xx,y,order:options.order??1})});
+ }
+}
+// Intro and two-stage reveal; independent petal motion is continuous, not a single rigid picture.
+const line='[system] Initializing rose.PROTOCOL_v2.0...';let letter=0,started=false;function type(){ $('#sys').textContent=line.slice(0,++letter);if(letter<line.length&&!reduced)setTimeout(type,24);else{$('#sys').textContent=line;setTimeout(()=>{$('#status').hidden=false;setTimeout(()=>prompt.hidden=false,reduced?0:260)},reduced?0:220)}}type();
+const orderedOutline=outline.sort((a,b)=>a.order-b.order||(a.order===0?b.y-a.y:a.y-b.y)||a.x-b.x);const orderedFill=fill.sort((a,b)=>a.order-b.order||a.y-b.y||a.x-b.x);
+function reveal(){if(started||prompt.hidden)return;started=true;intro.style.opacity='0';setTimeout(()=>{intro.hidden=true;scene.hidden=false;if(reduced){[...outline,...fill].forEach(c=>c.t.classList.add('visible'));return}const plan=[...orderedOutline.map((c,i)=>({c,at:4000*i/Math.max(1,orderedOutline.length-1)})),...orderedFill.map((c,i)=>({c,at:4730+7300*i/Math.max(1,orderedFill.length-1)}))];let i=0,begin=null;function frame(now){if(begin===null)begin=now;const ms=now-begin,t=ms/1000;while(i<plan.length&&ms>=plan[i].at)plan[i++].c.t.classList.add('visible');const wind=Math.sin(t*.92)*1.5+Math.sin(t*1.83+.8)*.55;plant.setAttribute('transform','rotate('+wind.toFixed(3)+' 250 699)');for(const m of motion){const [x,y]=m.pivot,a=m.amp*(.67*Math.sin(t*1.14+m.phase)+.33*Math.sin(t*2.7+m.phase*1.7)),s=1+m.stretch*Math.sin(t*1.4+m.phase);m.g.setAttribute('transform','translate('+x+' '+y+') rotate('+a.toFixed(3)+') scale('+s.toFixed(4)+' 1) translate('+(-x)+' '+(-y)+')')}requestAnimationFrame(frame)}requestAnimationFrame(frame)},reduced?0:450)}
+$('#open').addEventListener('click',reveal);document.body.addEventListener('click',reveal);
+})();
+</script></body></html>
