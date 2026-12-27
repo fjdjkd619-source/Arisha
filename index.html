@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Секретное сообщение</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#000;color:#eee;font-family:ui-monospace,SFMono-Regular,Consolas,'Courier New',monospace}
+body{overflow:hidden;display:grid;place-items:center}
+#intro{width:min(90vw,540px);padding:16px;transition:opacity .45s}
+p{margin:0 0 12px;font-size:clamp(11px,2.7vw,15px);line-height:1.55}
+.system{color:#d82e54}.ready{color:#66e58b;font-weight:700}.message{margin-top:32px;font-style:italic}.hint{margin-top:15px;color:#777;font-size:11px}
+button{background:#a70937;color:#fff;border:1px solid #d83a66;padding:13px 20px;font-family:inherit;font-size:11px;font-weight:700;letter-spacing:1.2px;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:4px}button:active{background:#c51548}
+[hidden]{display:none!important}
+#scene{position:absolute;inset:0;display:grid;place-items:center}
+svg{display:block;width:min(98vw,94vh,880px);height:auto;overflow:visible}
+#heart text{font-family:Arial,'Noto Sans',sans-serif;font-weight:500;opacity:0;fill:var(--ink,#ef4768);user-select:none;pointer-events:none}
+#heart text.visible{animation:appear .56s ease-out both}
+@keyframes appear{0%{opacity:0;fill:#fff}25%{opacity:.72;fill:#fff}60%{opacity:1;fill:#ffb1c2}100%{opacity:1;fill:var(--ink,#ef4768)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<main id="intro">
+<p class="system" id="sys"></p>
+<p id="status" hidden>[status] <span class="ready">READY</span></p>
+<section id="prompt" hidden><p class="message">&gt; Секретное сообщение для тебя, открой его</p>
+<button id="open" type="button">♙ СЕКРЕТНОЕ СООБЩЕНИЕ</button><p class="hint">(или просто нажми в любом месте)</p></section>
+</main>
+<div id="scene" hidden><svg viewBox="0 0 440 440" role="img" aria-label="Сердце из признаний в любви на разных языках"><g id="heart"></g></svg></div>
+<script>
+(function(){
+'use strict';
+const phrases=[
+'Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo','Kocham cię','Eu te amo','Seni seviyorum','愛してる','사랑해','我爱你','Anh yêu em','Ik hou van jou','Jeg elsker dig','Jag älskar dig','Aku cinta kamu','Σ’ αγαπώ','Я тебе кохаю','Miluji tě','Rakastan sinua','Aš tave myliu','Volim te','Szeretlek','Te iubesc','Ես սիրում եմ քեզ','أحبك','मैं तुमसे प्यार करता हूँ','Я цябе кахаю','Ljubim te','אני אוהב אותך','Mahal kita','T’estimo','Nakupenda','Ég elska þig','Mi amas vin','Мен сені сүйемін','Ndiyakuthanda','Ke a go rata','Is breá liom thú','Kuv hlub koj','Ľúbim ťa','Ndagukunda','Aloha wau iā ʻoe','Mo nífẹ̀ẹ́ rẹ','ฉันรักคุณ','Te sakam','Ana bahebik','Ngiyakuthanda','Me dɔ wo','Szeretlek','Të dua','Es tevi mīlu','Ma armastan sind','Mən səni sevirəm','მიყვარხარ','Ман туро дӯст медорам','Men seni sevaman','Мен сени сүйөм','Би чамд хайртай','دوستت دارم','Ez ji te hez dikim','আমি তোমাকে ভালোবাসি','මම ඔයාට ආදරෙයි','म तिमीलाई माया गर्छु','நான் உன்னை காதலிக்கிறேன்','ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ','ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു','నేను నిన్ను ప్రేమిస్తున్నాను','我愛你','ខ្ញុំស្រឡាញ់អ្នក','ຂ້ອຍຮັກເຈົ້າ','ချစ်တယ်','Aku sayang kamu','Ua ou alofa ia te oe','Aroha ana au ki a koe','Inhê rohayhu','Rwy’n dy garu di','Tha gaol agam ort','Ech hunn dech gär','Ich ha di gärn','Ek is lief vir jou','Jeg elsker deg','T’aimi','T’aim','Mi ta stima bo','Hau hadomi ó','Tiako ianao','Ti voglio bene','Saranghae','愛你','Te iubesc mult','Mwen renmen ou','Ndimakukonda','Nkwagala','Waan ku jeclahay','እወድሻለሁ','Adunola' ];
+// All positions are fixed in SVG space; no filters, duplicate layers or moving text.
+const $=s=>document.querySelector(s),sys=$('#sys'),status=$('#status'),prompt=$('#prompt'),intro=$('#intro'),scene=$('#scene'),heart=$('#heart');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const line='[system] Initializing heart.PROTOCOL_v2.0...';let letter=0,started=false;
+function type(){sys.textContent=line.slice(0,++letter);if(letter<line.length&&!reduced)setTimeout(type,24);else{sys.textContent=line;setTimeout(()=>{status.hidden=false;setTimeout(()=>prompt.hidden=false,reduced?0:260)},reduced?0:220)}}type();
+const R=55, CX=220, FONT=5.8, GAP=4.2, PAD=.8;
+// A symmetric Bézier silhouette: round lobes, smooth sides, sharp lower tip.
+const curves=[
+  [[220,87],[188,23],[143,4],[101,20]],
+  [[101,20],[42,36],[10,87],[10,150]],
+  [[10,150],[10,258],[160,339],[220,426]],
+  [[220,426],[280,339],[430,258],[430,150]],
+  [[430,150],[430,87],[398,36],[339,20]],
+  [[339,20],[297,4],[252,23],[220,87]]
+];
+const boundary=[];
+for(const c of curves)for(let k=0;k<=400;k++){
+  const t=k/400,u=1-t;
+  boundary.push([0,1].map(i=>u**3*c[0][i]+3*u*u*t*c[1][i]+3*u*t*t*c[2][i]+t**3*c[3][i]));
+}
+const segments=[];
+const heartTop=Math.min(...boundary.map(p=>p[1]));
+for(let r=0;r<R;r++){
+  const y=heartTop+3+r*(423-heartTop-3)/(R-1);
+  const xs=[];
+  for(let k=1;k<boundary.length;k++){
+    const [x0,y0]=boundary[k-1],[x1,y1]=boundary[k];
+    if((y0<=y&&y<y1)||(y1<=y&&y<y0))xs.push(x0+(x1-x0)*(y-y0)/(y1-y0));
+  }
+  xs.sort((a,b)=>a-b);
+  for(let k=0;k+1<xs.length;k+=2){
+    const left=xs[k],right=xs[k+1];
+    if(right-left>2)segments.push({r,left,right,w:right-left,y});
+  }
+}
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ctx.font=`500 ${FONT}px Arial, "Noto Sans", sans-serif`;
+const valid=[...new Set(phrases.filter(p=>p!=='Adunola'&&p!=='T’aim'&&p!=='T’aimi'))];
+const entries=valid.map(value=>({value,w:ctx.measureText(value).width}));
+let cursor=0;const outline=[],fill=[];
+// Fit words by their real typographic widths instead of equal-width columns.
+// This keeps the font fixed and leaves only a narrow, readable gap.
+function nextWord(max,previous){
+  for(let q=0;q<entries.length;q++){
+    const k=(cursor+q)%entries.length,word=entries[k];
+    if(word.w<=max&&word.value!==previous){cursor=(k+1)%entries.length;return word}
+  }
+  return null;
+}
+for(const s of segments){
+  const usable=s.w-2*PAD,words=[];
+  let used=0;
+  while(true){
+    const gap=words.length?GAP:0;
+    const word=nextWord(usable-used-gap,words.length ? words[words.length-1].value : undefined);
+    if(!word)break;
+    words.push(word);used+=word.w+gap;
+  }
+  if(!words.length)continue;
+  // Share the remaining sliver of space between phrases, so both edges stay filled.
+  const sum=words.reduce((n,w)=>n+w.w,0);
+  const gap=words.length>1?(usable-sum)/(words.length-1):0;
+  let left=s.left+PAD;
+  for(let j=0;j<words.length;j++){
+    const word=words[j],edge=j===0||j===words.length-1;
+    const x=words.length===1?(s.left+s.right)/2:left+word.w/2;
+    left+=word.w+gap;
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',x.toFixed(2));t.setAttribute('y',s.y.toFixed(2));t.setAttribute('font-size',FONT);t.setAttribute('text-anchor','middle');t.setAttribute('dominant-baseline','central');
+    t.setAttribute('direction','auto');t.textContent=word.value;
+    const light=50+7*Math.max(0,1-Math.hypot((x-183)/220,(s.y-170)/240));
+    t.style.setProperty('--ink',`hsl(347 88% ${light.toFixed(1)}%)`);
+    heart.appendChild(t);
+    const angle=(Math.atan2(x-CX,220-s.y)+2*Math.PI)%(2*Math.PI);
+    const cell={t,x,y:s.y,r:s.r,angle};
+    (edge?outline:fill).push(cell);
+  }
+}
+// Phase 1 follows the boundary clockwise from the top notch. Phase 2 sweeps
+// continuously down through the interior, staggering neighbouring phrases.
+outline.sort((a,b)=>a.angle-b.angle||a.y-b.y);
+fill.sort((a,b)=>(a.y+(a.x-220)*.12)-(b.y+(b.x-220)*.12)||a.x-b.x);
+const T1=4000,T2=7300,FADE=560;
+function reveal(){
+  if(started||prompt.hidden)return;started=true;intro.style.opacity='0';
+  setTimeout(()=>{
+    intro.hidden=true;scene.hidden=false;
+    if(reduced){[...outline,...fill].forEach(c=>c.t.classList.add('visible'));return}
+    const plan=[...outline.map((c,i)=>({c,at:T1*i/Math.max(1,outline.length-1)})),...fill.map((c,i)=>({c,at:T1+FADE+170+T2*i/Math.max(1,fill.length-1)}))];
+    let i=0,start=null;
+    function frame(now){if(start===null)start=now;while(i<plan.length&&now-start>=plan[i].at){plan[i++].c.t.classList.add('visible')}if(i<plan.length)requestAnimationFrame(frame)}
+    requestAnimationFrame(frame);
+  },reduced?0:450);
+}
+$('#open').addEventListener('click',reveal);document.body.addEventListener('click',reveal);
+})();
+</script></body></html>
